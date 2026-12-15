@@ -10,11 +10,9 @@ import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.vlist.app.AddTaskActivity
 import com.vlist.app.ClearAllActivity
-import com.vlist.app.EditTaskActivity
 import com.vlist.app.MicActivity
 import com.vlist.app.R
 import com.vlist.app.alarm.AlarmScheduler
-import com.vlist.app.data.TaskRepository
 import com.vlist.app.data.VListPrefs
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -47,73 +45,6 @@ class VListWidgetProvider : AppWidgetProvider() {
         }
         appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
         AlarmScheduler.scheduleDaily3AmRefresh(context)
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_TOGGLE_EDIT_MODE -> handleToggleEditMode(context)
-            ACTION_ROW_CLICK -> handleRowClick(context, intent)
-        }
-    }
-
-    private fun handleToggleEditMode(context: Context) {
-        val prefs = VListPrefs(context)
-        val now = System.currentTimeMillis()
-        if (prefs.isEditModeActive(now)) {
-            prefs.clearEditMode()
-            AlarmScheduler.cancelEditModeExpiry(context)
-        } else {
-            val expiresAt = now + EDIT_MODE_DURATION_MS
-            prefs.setEditModeExpiresAt(expiresAt)
-            AlarmScheduler.scheduleEditModeExpiry(context, expiresAt)
-        }
-        WidgetUpdater.updateAllFull(context)
-    }
-
-    private fun handleRowClick(context: Context, intent: Intent) {
-        val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
-        if (taskId <= 0L) return
-        val rowAction = intent.getStringExtra(EXTRA_ROW_ACTION) ?: return
-
-        val prefs = VListPrefs(context)
-        val now = System.currentTimeMillis()
-        val isEditing = prefs.isEditModeActive(now)
-
-        // If edit mode expired before this tap landed, treat the widget as normal mode and re-render.
-        if (!isEditing && (rowAction == ROW_ACTION_EDIT || rowAction == ROW_ACTION_DELETE)) {
-            prefs.clearEditMode()
-            WidgetUpdater.updateAllFull(context)
-            return
-        }
-
-        when (rowAction) {
-            ROW_ACTION_TOGGLE -> {
-                val pendingResult = goAsync()
-                TaskRepository.getInstance(context).toggleDoneAsync(taskId) {
-                    WidgetUpdater.notifyDataChanged(context)
-                    pendingResult.finish()
-                }
-            }
-            ROW_ACTION_DELETE -> {
-                renewEditMode(context, prefs, now)
-                val pendingResult = goAsync()
-                TaskRepository.getInstance(context).deleteByIdAsync(taskId) {
-                    WidgetUpdater.notifyDataChanged(context)
-                    pendingResult.finish()
-                }
-            }
-            ROW_ACTION_EDIT -> {
-                renewEditMode(context, prefs, now)
-                val taskText = intent.getStringExtra(EXTRA_TASK_TEXT).orEmpty()
-                val editIntent = Intent(context, EditTaskActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    putExtra(EditTaskActivity.EXTRA_TASK_ID, taskId)
-                    putExtra(EditTaskActivity.EXTRA_TASK_TEXT, taskText)
-                }
-                context.startActivity(editIntent)
-            }
-        }
     }
 
     companion object {
@@ -213,8 +144,8 @@ class VListWidgetProvider : AppWidgetProvider() {
                 activityPendingIntent(context, REQ_TYPE, typeIntent)
             )
 
-            // Pencil button -> toggle edit mode
-            val editToggleIntent = Intent(context, VListWidgetProvider::class.java).apply {
+            // Pencil button -> toggle edit mode via non-exported WidgetActionReceiver
+            val editToggleIntent = Intent(context, WidgetActionReceiver::class.java).apply {
                 action = ACTION_TOGGLE_EDIT_MODE
             }
             views.setOnClickPendingIntent(
@@ -245,7 +176,7 @@ class VListWidgetProvider : AppWidgetProvider() {
             views.setEmptyView(R.id.widget_list, R.id.widget_empty)
 
             // Template PendingIntent must be FLAG_MUTABLE so per-row fill-in intents work on Android 12+.
-            val rowTemplateIntent = Intent(context, VListWidgetProvider::class.java).apply {
+            val rowTemplateIntent = Intent(context, WidgetActionReceiver::class.java).apply {
                 action = ACTION_ROW_CLICK
             }
             views.setPendingIntentTemplate(

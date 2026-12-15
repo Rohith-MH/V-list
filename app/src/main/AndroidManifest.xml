@@ -71,10 +71,18 @@
                 android:resource="@xml/vlist_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.WidgetActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".widget.VListWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <receiver
+            android:name=".alarm.InternalAlarmReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".alarm.DailyRefreshReceiver"

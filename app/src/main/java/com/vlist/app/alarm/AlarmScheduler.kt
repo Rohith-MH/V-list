@@ -40,7 +40,7 @@ object AlarmScheduler {
     }
 
     private fun dailyPendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, DailyRefreshReceiver::class.java).setAction(ACTION_DAILY_3AM)
+        val intent = Intent(context, InternalAlarmReceiver::class.java).setAction(ACTION_DAILY_3AM)
         return PendingIntent.getBroadcast(
             context,
             REQ_DAILY_3AM,
@@ -50,7 +50,7 @@ object AlarmScheduler {
     }
 
     private fun editExpirePendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, DailyRefreshReceiver::class.java).setAction(ACTION_EDIT_EXPIRE)
+        val intent = Intent(context, InternalAlarmReceiver::class.java).setAction(ACTION_EDIT_EXPIRE)
         return PendingIntent.getBroadcast(
             context,
             REQ_EDIT_EXPIRE,
