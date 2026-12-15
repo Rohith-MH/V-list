@@ -9,11 +9,12 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.vlist.app.domain.TaskSplitter
 
 /**
  * Default offline-first SpeechEngine backed by Android's SpeechRecognizer.
- * Prefers on-device segmented recognition on API 33+, falling back to EXTRA_PREFER_OFFLINE
- * with auto-restart across pauses on older API levels.
+ * Keeps listening across long pauses (restarting sessions as needed) until the user
+ * speaks the whole word "done", taps Stop, or hits the hard safety timeout.
  */
 class AndroidSpeechEngine(context: Context) : SpeechEngine {
 
@@ -38,6 +39,26 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     private val stopFallbackRunnable = Runnable {
         if (!isActive) return@Runnable
         finishFromStop()
+    }
+
+    private val restartRunnable = Runnable {
+        if (!isActive || stopRequested) return@Runnable
+        startListeningInternal()
+    }
+
+    // Short debounce when "done" appears in partials so finalization feels responsive
+    // without triggering mid-word if the recognizer revises the hypothesis.
+    private val donePartialRunnable = Runnable {
+        if (!isActive || stopRequested) return@Runnable
+        if (TaskSplitter.containsDone(latestPartial)) {
+            stopRequested = true
+            val beforeDone = TaskSplitter.textBeforeDone(latestPartial).trim()
+            latestPartial = ""
+            if (beforeDone.isNotEmpty()) {
+                collectedSegments.add(beforeDone)
+            }
+            completeOrNoSpeech()
+        }
     }
 
     override fun isAvailable(context: Context): Boolean {
@@ -75,7 +96,7 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         recognizer = created
 
         isActive = true
-        mainHandler.removeCallbacks(hardTimeoutRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
         mainHandler.postDelayed(hardTimeoutRunnable, HARD_OVERALL_TIMEOUT_MS)
 
         startListeningInternal()
@@ -84,6 +105,8 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     override fun stop() {
         if (!isActive) return
         stopRequested = true
+        mainHandler.removeCallbacks(restartRunnable)
+        mainHandler.removeCallbacks(donePartialRunnable)
         try {
             recognizer?.stopListening()
         } catch (_: RuntimeException) {
@@ -98,8 +121,7 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     override fun destroy() {
         isActive = false
         listener = null
-        mainHandler.removeCallbacks(hardTimeoutRunnable)
-        mainHandler.removeCallbacks(stopFallbackRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
         destroyRecognizerOnly()
     }
 
@@ -114,13 +136,19 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     }
 
     private fun startListeningInternal() {
-        if (!isActive) return
+        if (!isActive || stopRequested) return
         val intent = buildRecognizerIntent(usingSegmentedSession)
         try {
             recognizer?.startListening(intent)
         } catch (_: RuntimeException) {
             completeWithError(SpeechEngine.SpeechError.RECOGNIZER_ERROR)
         }
+    }
+
+    private fun scheduleRestart(delayMs: Long = RESTART_DELAY_MS) {
+        if (!isActive || stopRequested) return
+        mainHandler.removeCallbacks(restartRunnable)
+        mainHandler.postDelayed(restartRunnable, delayMs)
     }
 
     private fun buildRecognizerIntent(segmented: Boolean): Intent {
@@ -133,7 +161,7 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, LANGUAGE_TAG)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            // Generous silence thresholds because the user often pauses mid-thought.
+            // Treat long pauses as natural breaks between tasks without closing the session.
             putExtra(
                 RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS,
                 COMPLETE_SILENCE_MS
@@ -155,11 +183,21 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         }
     }
 
+    private fun flushLatestPartialIfAny() {
+        val pending = latestPartial.trim()
+        if (pending.isNotEmpty()) {
+            collectedSegments.add(pending)
+            latestPartial = ""
+        }
+    }
+
     private fun finishFromStop() {
         if (!isActive) return
-        if (collectedSegments.isEmpty() && latestPartial.isNotBlank()) {
-            collectedSegments.add(latestPartial)
-        }
+        flushLatestPartialIfAny()
+        completeOrNoSpeech()
+    }
+
+    private fun completeOrNoSpeech() {
         if (collectedSegments.isNotEmpty()) {
             completeWithSegments()
         } else {
@@ -171,8 +209,7 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         val currentListener = listener
         val snapshot = collectedSegments.toList()
         isActive = false
-        mainHandler.removeCallbacks(hardTimeoutRunnable)
-        mainHandler.removeCallbacks(stopFallbackRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
         destroyRecognizerOnly()
         currentListener?.onCompleted(snapshot)
     }
@@ -180,18 +217,46 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     private fun completeWithError(error: SpeechEngine.SpeechError) {
         val currentListener = listener
         isActive = false
-        mainHandler.removeCallbacks(hardTimeoutRunnable)
-        mainHandler.removeCallbacks(stopFallbackRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
         destroyRecognizerOnly()
         currentListener?.onError(error)
     }
 
     private fun notifyDisplayPreview() {
         val previewParts = buildList {
-            addAll(collectedSegments)
-            if (latestPartial.isNotBlank()) add(latestPartial)
+            for (segment in collectedSegments) {
+                val cleaned = TaskSplitter.textBeforeDone(segment).trim()
+                if (cleaned.isNotEmpty()) add(cleaned)
+            }
+            val cleanedPartial = TaskSplitter.textBeforeDone(latestPartial).trim()
+            if (cleanedPartial.isNotEmpty()) add(cleanedPartial)
         }
         listener?.onPartialText(previewParts.joinToString("\n"))
+    }
+
+    private fun handleFinalSegment(text: String, restartIfContinuing: Boolean) {
+        mainHandler.removeCallbacks(donePartialRunnable)
+        latestPartial = ""
+        if (TaskSplitter.containsDone(text)) {
+            val beforeDone = TaskSplitter.textBeforeDone(text).trim()
+            if (beforeDone.isNotEmpty()) {
+                collectedSegments.add(beforeDone)
+            }
+            stopRequested = true
+            completeOrNoSpeech()
+            return
+        }
+
+        if (text.isNotBlank()) {
+            collectedSegments.add(text)
+            notifyDisplayPreview()
+        }
+
+        if (stopRequested) {
+            completeOrNoSpeech()
+        } else if (restartIfContinuing) {
+            scheduleRestart()
+        }
     }
 
     private val recognitionListener = object : RecognitionListener {
@@ -210,68 +275,61 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         override fun onEndOfSpeech() = Unit
 
         override fun onPartialResults(partialResults: Bundle?) {
-            if (!isActive) return
-            val top = extractTopText(partialResults)
-            if (!top.isNullOrBlank()) {
-                latestPartial = top
-                notifyDisplayPreview()
+            if (!isActive || stopRequested) return
+            val top = extractTopText(partialResults) ?: return
+            latestPartial = top
+            notifyDisplayPreview()
+
+            mainHandler.removeCallbacks(donePartialRunnable)
+            if (TaskSplitter.containsDone(top)) {
+                mainHandler.postDelayed(donePartialRunnable, DONE_PARTIAL_DEBOUNCE_MS)
             }
         }
 
         override fun onSegmentResults(segmentResults: Bundle) {
             if (!isActive) return
-            val top = extractTopText(segmentResults)
-            if (!top.isNullOrBlank()) {
-                collectedSegments.add(top)
-                latestPartial = ""
-                notifyDisplayPreview()
-            }
+            val top = extractTopText(segmentResults).orEmpty()
+            handleFinalSegment(top, restartIfContinuing = false)
         }
 
         override fun onEndOfSegmentedSession() {
             if (!isActive) return
-            if (collectedSegments.isEmpty() && latestPartial.isNotBlank()) {
-                collectedSegments.add(latestPartial)
-            }
-            if (collectedSegments.isNotEmpty()) {
-                completeWithSegments()
+            mainHandler.removeCallbacks(donePartialRunnable)
+            flushLatestPartialIfAny()
+            if (stopRequested) {
+                completeOrNoSpeech()
             } else {
-                completeWithError(SpeechEngine.SpeechError.NO_SPEECH)
+                // Keep mic open across long pauses by starting a fresh session.
+                scheduleRestart()
             }
         }
 
         override fun onResults(results: Bundle?) {
             if (!isActive) return
-            val top = extractTopText(results)
-            if (!top.isNullOrBlank()) {
-                collectedSegments.add(top)
-                latestPartial = ""
-                notifyDisplayPreview()
-            }
-            if (usingSegmentedSession || stopRequested) {
-                if (collectedSegments.isNotEmpty()) {
-                    completeWithSegments()
-                } else {
-                    completeWithError(SpeechEngine.SpeechError.NO_SPEECH)
-                }
-            } else {
-                // Pre-API 33 fallback: restart listening after a pause until Stop or timeout.
-                startListeningInternal()
-            }
+            val top = extractTopText(results).orEmpty()
+            handleFinalSegment(top, restartIfContinuing = true)
         }
 
         override fun onError(error: Int) {
             if (!isActive) return
+            mainHandler.removeCallbacks(donePartialRunnable)
             when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                    if (collectedSegments.isNotEmpty()) {
-                        completeWithSegments()
-                    } else if (latestPartial.isNotBlank() && stopRequested) {
-                        collectedSegments.add(latestPartial)
-                        completeWithSegments()
+                    flushLatestPartialIfAny()
+                    if (stopRequested) {
+                        completeOrNoSpeech()
                     } else {
-                        completeWithError(SpeechEngine.SpeechError.NO_SPEECH)
+                        // Long pause timed out this recognizer session; keep recording.
+                        scheduleRestart()
+                    }
+                }
+
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                    if (stopRequested) {
+                        completeOrNoSpeech()
+                    } else {
+                        scheduleRestart(BUSY_RETRY_DELAY_MS)
                     }
                 }
 
@@ -307,10 +365,14 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
 
     companion object {
         private const val LANGUAGE_TAG = "en-IN"
-        private const val COMPLETE_SILENCE_MS = 3500L
-        private const val POSSIBLY_COMPLETE_SILENCE_MS = 3000L
-        private const val MIN_SPEECH_MS = 1500L
-        private const val HARD_OVERALL_TIMEOUT_MS = 25_000L
+        // Shorter silence threshold marks pauses as task boundaries cleanly before restarting.
+        private const val COMPLETE_SILENCE_MS = 2000L
+        private const val POSSIBLY_COMPLETE_SILENCE_MS = 1800L
+        private const val MIN_SPEECH_MS = 800L
+        private const val HARD_OVERALL_TIMEOUT_MS = 60_000L
         private const val STOP_GRACE_MS = 1500L
+        private const val RESTART_DELAY_MS = 120L
+        private const val BUSY_RETRY_DELAY_MS = 300L
+        private const val DONE_PARTIAL_DEBOUNCE_MS = 450L
     }
 }

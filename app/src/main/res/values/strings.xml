@@ -50,6 +50,7 @@
     <!-- Mic dialog -->
     <string name="mic_listening_title">Listening…</string>
     <string name="mic_hint">Say a short task</string>
+    <string name="mic_subhint">Pause or say \"next\" between tasks. Say \"done\" to finish.</string>
     <string name="mic_stop">Stop</string>
     <string name="mic_added_title">Added</string>
     <string name="mic_undo">Undo</string>

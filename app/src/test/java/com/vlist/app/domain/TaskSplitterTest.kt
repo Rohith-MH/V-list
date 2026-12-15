@@ -1,6 +1,8 @@
 package com.vlist.app.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TaskSplitterTest {
@@ -29,5 +31,21 @@ class TaskSplitterTest {
         val result = TaskSplitter.split(listOf("  ", "next buy milk next", ""))
             .map { it.trim() }
         assertEquals(listOf("buy milk"), result)
+    }
+
+    @Test
+    fun stopsAtWholeWordDoneAndDiscardsTrailingText() {
+        val result = TaskSplitter.split(
+            listOf("buy milk next pay bill DONE ignore extra", "call mom")
+        ).map { it.trim() }
+        assertEquals(listOf("buy milk", "pay bill"), result)
+    }
+
+    @Test
+    fun doesNotTreatSubstringsOfDoneAsStopCommand() {
+        assertFalse(TaskSplitter.containsDone("don't forget milk"))
+        assertTrue(TaskSplitter.containsDone("buy milk done"))
+        val result = TaskSplitter.split("don't forget milk").map { it.trim() }
+        assertEquals(listOf("don't forget milk"), result)
     }
 }

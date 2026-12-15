@@ -47,6 +47,15 @@
         android:textColor="@color/text_secondary"
         android:textSize="19sp" />
 
+    <TextView
+        android:id="@+id/text_mic_subhint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/mic_subhint"
+        android:textColor="@color/text_secondary"
+        android:textSize="14sp" />
+
     <Button
         android:id="@+id/btn_mic_stop"
         android:layout_width="match_parent"

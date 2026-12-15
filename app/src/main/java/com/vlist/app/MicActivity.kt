@@ -35,6 +35,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
 
     private lateinit var textTitle: TextView
     private lateinit var textBody: TextView
+    private lateinit var textSubhint: TextView
     private lateinit var btnStop: Button
     private lateinit var btnUndo: Button
     private lateinit var rowErrorActions: LinearLayout
@@ -58,6 +59,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
 
         textTitle = findViewById(R.id.text_mic_title)
         textBody = findViewById(R.id.text_mic_body)
+        textSubhint = findViewById(R.id.text_mic_subhint)
         btnStop = findViewById(R.id.btn_mic_stop)
         btnUndo = findViewById(R.id.btn_mic_undo)
         rowErrorActions = findViewById(R.id.row_mic_error_actions)
@@ -138,6 +140,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         textTitle.setText(R.string.mic_listening_title)
         textBody.setText(R.string.mic_hint)
         textBody.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+        textSubhint.visibility = View.VISIBLE
 
         btnStop.isEnabled = true
         btnStop.visibility = View.VISIBLE
@@ -183,6 +186,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         textBody.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
 
         btnStop.visibility = View.GONE
+        textSubhint.visibility = View.GONE
         rowErrorActions.visibility = View.GONE
         btnUndo.isEnabled = true
         btnUndo.visibility = View.VISIBLE
@@ -205,6 +209,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         )
 
         btnStop.visibility = View.GONE
+        textSubhint.visibility = View.GONE
         btnUndo.visibility = View.GONE
         rowErrorActions.visibility = View.VISIBLE
     }
