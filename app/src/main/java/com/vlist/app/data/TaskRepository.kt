@@ -34,7 +34,7 @@ class TaskRepository private constructor(private val dao: TaskDao) {
 
     fun addTasksAsync(
         texts: List<String>,
-        onDone: (insertedIds: List<Long>, visibleCount: Int) -> Unit
+        onDone: (insertedIds: List<Long>, pendingCount: Int) -> Unit
     ) {
         if (texts.isEmpty()) {
             mainHandler.post { onDone(emptyList(), 0) }
@@ -47,9 +47,9 @@ class TaskRepository private constructor(private val dao: TaskDao) {
                 TaskEntity(text = text, createdAt = baseTime + index)
             }
             val ids = dao.insertAll(entities)
-            val cutoff = CutoffCalculator.mostRecent3AmMillis(baseTime)
-            val visibleCount = dao.getVisibleTaskCount(cutoff)
-            mainHandler.post { onDone(ids, visibleCount) }
+            // Done tasks sit below unfinished ones, so scroll to the last unfinished task.
+            val pendingCount = dao.getPendingTaskCount()
+            mainHandler.post { onDone(ids, pendingCount) }
         }
     }
 

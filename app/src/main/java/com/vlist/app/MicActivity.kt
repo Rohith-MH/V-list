@@ -168,10 +168,10 @@ class MicActivity : Activity(), SpeechEngine.Listener {
             return
         }
 
-        repository.addTasksAsync(tasks) { insertedIds, visibleCount ->
+        repository.addTasksAsync(tasks) { insertedIds, pendingCount ->
             if (isFinishing || isDestroyed) return@addTasksAsync
             lastAddedIds = insertedIds
-            val targetIndex = (visibleCount - 1).coerceAtLeast(0)
+            val targetIndex = (pendingCount - 1).coerceAtLeast(0)
             WidgetUpdater.notifyTasksAdded(this, targetIndex)
             // Re-apply scroll after RemoteViewsService finishes async reload so the bottom item stays visible.
             mainHandler.postDelayed(

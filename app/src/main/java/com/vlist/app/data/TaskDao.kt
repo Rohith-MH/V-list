@@ -8,15 +8,18 @@ import androidx.room.Query
 interface TaskDao {
 
     /**
-     * Returns all unfinished tasks plus tasks completed after [cutoffMillis] (most recent 3:00 AM).
-     * Ordered oldest-first so newly added tasks appear at the bottom.
+     * Returns all unfinished tasks first (oldest-first), followed by tasks completed after
+     * [cutoffMillis] (most recent 3:00 AM) at the bottom.
      */
     @Query(
         "SELECT * FROM tasks " +
             "WHERE isDone = 0 OR (isDone = 1 AND doneAt > :cutoffMillis) " +
-            "ORDER BY createdAt ASC, id ASC"
+            "ORDER BY isDone ASC, doneAt ASC, createdAt ASC, id ASC"
     )
     fun getVisibleTasks(cutoffMillis: Long): List<TaskEntity>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE isDone = 0")
+    fun getPendingTaskCount(): Int
 
     @Query(
         "SELECT COUNT(*) FROM tasks " +
