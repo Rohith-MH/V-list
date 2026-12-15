@@ -1,4 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">V list</string>
+    <string name="setup_title">V list Setup</string>
+    <string name="setup_subtitle">Check each item so voice tasks work on your home screen.</string>
+
+    <string name="check_mic_title">Microphone permission</string>
+    <string name="check_mic_ok">Allowed</string>
+    <string name="check_mic_missing">Needed to record tasks when you tap the mic.</string>
+    <string name="btn_grant_mic">Allow microphone</string>
+
+    <string name="check_speech_title">Offline English speech</string>
+    <string name="check_speech_ok">On-device recognition is available.</string>
+    <string name="check_speech_missing">Not detected on device. Open System Settings &gt; System &gt; Languages &amp; input &gt; On-device speech recognition (or Google app &gt; Settings &gt; Voice &gt; Offline speech recognition) and download English (India).</string>
+    <string name="check_speech_help">To download or update the offline pack: Settings &gt; System &gt; Languages &amp; input &gt; On-device speech recognition &gt; English (India).</string>
+    <string name="btn_speech_settings">Open speech settings</string>
+
+    <string name="check_widget_title">Widget on home screen</string>
+    <string name="check_widget_ok">Added to your home screen.</string>
+    <string name="check_widget_missing">Touch and hold an empty space on your home screen, tap Widgets, and drag V list onto a page.</string>
+
+    <string name="text_size_title">Widget text size</string>
+    <string name="text_size_normal">Normal (18sp)</string>
+    <string name="text_size_large">Large (21sp)</string>
+    <string name="text_size_larger">Larger (24sp)</string>
+    <string name="text_size_largest">Largest (28sp)</string>
+
+    <string name="cd_status_ok">Ready</string>
+    <string name="cd_status_missing">Needs attention</string>
 </resources>
