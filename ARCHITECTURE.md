@@ -4,7 +4,7 @@
 
 ## Packages
 
-- `com.vlist.app` — Launcher `MainActivity` (setup checklist and widget text-size setting), `EditTaskActivity`, `ClearAllActivity`, and translucent `MicActivity` (runtime mic permission, live captions, instant add with 3s Undo, and Retry/error handling).
+- `com.vlist.app` — Launcher `MainActivity` (7-day completed task history with dates, setup checklist, and widget text-size setting), `EditTaskActivity`, `ClearAllActivity`, and translucent `MicActivity` (runtime mic permission, live captions, instant add with 3s Undo, and Retry/error handling).
 - `com.vlist.app.data` — Room persistence (`TaskEntity`, `TaskDao`, `VListDatabase`), off-main-thread `TaskRepository`, and `VListPrefs` (`SharedPreferences` for text size and edit-mode expiry).
 - `com.vlist.app.domain` — Pure Kotlin logic for 3:00 AM visibility cutoffs (`CutoffCalculator`), spoken task splitting (`TaskSplitter`), JSON correction replacements (`CorrectionList`), and task text cleanup (`TaskTextProcessor`).
 - `com.vlist.app.speech` — `SpeechEngine` interface and `AndroidSpeechEngine` preferring API 33+ on-device segmented recognition with `EXTRA_PREFER_OFFLINE` fallback (`en-IN`).

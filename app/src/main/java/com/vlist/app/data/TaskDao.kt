@@ -30,6 +30,16 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     fun getTaskById(id: Long): TaskEntity?
 
+    @Query(
+        "SELECT * FROM tasks " +
+            "WHERE isDone = 1 AND doneAt IS NOT NULL AND doneAt >= :sinceMillis " +
+            "ORDER BY doneAt DESC, id DESC"
+    )
+    fun getCompletedSince(sinceMillis: Long): List<TaskEntity>
+
+    @Insert
+    fun insert(task: TaskEntity): Long
+
     @Insert
     fun insertAll(tasks: List<TaskEntity>): List<Long>
 

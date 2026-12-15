@@ -32,6 +32,35 @@ class TaskRepository private constructor(private val dao: TaskDao) {
         }
     }
 
+    fun getRecentCompletedAsync(
+        nowMillis: Long = System.currentTimeMillis(),
+        onResult: (List<TaskEntity>) -> Unit
+    ) {
+        ioExecutor.execute {
+            val since = CutoffCalculator.sevenDaysAgoMillis(nowMillis)
+            val list = dao.getCompletedSince(since)
+            mainHandler.post { onResult(list) }
+        }
+    }
+
+    fun seedDemoCompletedTaskAsync(
+        text: String,
+        doneAtMillis: Long,
+        onDone: () -> Unit = {}
+    ) {
+        ioExecutor.execute {
+            dao.insert(
+                TaskEntity(
+                    text = text,
+                    createdAt = doneAtMillis - 60_000L,
+                    isDone = true,
+                    doneAt = doneAtMillis
+                )
+            )
+            mainHandler.post(onDone)
+        }
+    }
+
     fun addTasksAsync(
         texts: List<String>,
         onDone: (insertedIds: List<Long>, pendingCount: Int) -> Unit
