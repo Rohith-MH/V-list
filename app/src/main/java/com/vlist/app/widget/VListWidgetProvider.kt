@@ -1,13 +1,11 @@
 package com.vlist.app.widget
 
-import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.vlist.app.ClearAllActivity
@@ -112,7 +110,7 @@ class VListWidgetProvider : AppWidgetProvider() {
                     putExtra(EditTaskActivity.EXTRA_TASK_ID, taskId)
                     putExtra(EditTaskActivity.EXTRA_TASK_TEXT, taskText)
                 }
-                startActivityWithBalOptions(context, editIntent)
+                context.startActivity(editIntent)
             }
         }
     }
@@ -251,16 +249,7 @@ class VListWidgetProvider : AppWidgetProvider() {
             intent: Intent
         ): PendingIntent {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val options = ActivityOptions.makeBasic()
-                    .setPendingIntentBackgroundActivityStartMode(
-                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                    )
-                    .toBundle()
-                PendingIntent.getActivity(context, requestCode, intent, flags, options)
-            } else {
-                PendingIntent.getActivity(context, requestCode, intent, flags)
-            }
+            return PendingIntent.getActivity(context, requestCode, intent, flags)
         }
 
         private fun mutableBroadcastPendingIntent(
@@ -270,19 +259,6 @@ class VListWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             return PendingIntent.getBroadcast(context, requestCode, intent, flags)
-        }
-
-        private fun startActivityWithBalOptions(context: Context, intent: Intent) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val options = ActivityOptions.makeBasic()
-                    .setPendingIntentBackgroundActivityStartMode(
-                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                    )
-                    .toBundle()
-                context.startActivity(intent, options)
-            } else {
-                context.startActivity(intent)
-            }
         }
     }
 }

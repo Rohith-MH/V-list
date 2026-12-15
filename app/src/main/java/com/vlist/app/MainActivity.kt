@@ -126,6 +126,9 @@ class MainActivity : Activity() {
         textWidgetStatus.setText(
             if (widgetAdded) R.string.check_widget_ok else R.string.check_widget_missing
         )
+        if (widgetAdded) {
+            WidgetUpdater.updateAllFull(this)
+        }
     }
 
     private fun applyStatus(view: ImageView, ok: Boolean) {
