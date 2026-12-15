@@ -7,24 +7,20 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.speech.SpeechRecognizer
 import android.view.LayoutInflater
 import android.view.View
-import android.widget.Button
-import android.widget.ImageView
+import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.TextView
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.vlist.app.data.TaskEntity
 import com.vlist.app.data.TaskRepository
-import com.vlist.app.data.TextSizeOption
 import com.vlist.app.data.VListPrefs
+import com.vlist.app.domain.HistoryGrouper
+import com.vlist.app.widget.VListWidgetProvider
 import com.vlist.app.widget.WidgetUpdater
 import java.time.Instant
 import java.time.LocalDate
@@ -33,55 +29,36 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Setup checklist and widget text-size settings screen.
+ * Main screen showing completed tasks from the last 7 days grouped into separate date cards,
+ * with quick access to Settings at the top-right.
  */
 class MainActivity : Activity() {
 
     private lateinit var prefs: VListPrefs
-
-    private lateinit var iconMicStatus: ImageView
-    private lateinit var textMicStatus: TextView
-    private lateinit var btnGrantMic: Button
-
-    private lateinit var iconSpeechStatus: ImageView
-    private lateinit var textSpeechStatus: TextView
-    private lateinit var btnSpeechSettings: Button
-
-    private lateinit var iconWidgetStatus: ImageView
-    private lateinit var textWidgetStatus: TextView
-
-    private lateinit var radioTextSize: RadioGroup
-
-    private lateinit var textHistoryEmpty: TextView
-    private lateinit var listCompletedHistory: LinearLayout
-
-    private var hasAskedMicInSession = false
+    private lateinit var viewSettingsBadge: View
+    private lateinit var bannerSetupIncomplete: View
+    private lateinit var textSummaryCount: TextView
+    private lateinit var cardHistoryEmpty: View
+    private lateinit var listDayCards: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         prefs = VListPrefs(this)
 
-        iconMicStatus = findViewById(R.id.icon_mic_status)
-        textMicStatus = findViewById(R.id.text_mic_status)
-        btnGrantMic = findViewById(R.id.btn_grant_mic)
+        viewSettingsBadge = findViewById(R.id.view_settings_badge)
+        bannerSetupIncomplete = findViewById(R.id.banner_setup_incomplete)
+        textSummaryCount = findViewById(R.id.text_history_summary_count)
+        cardHistoryEmpty = findViewById(R.id.card_history_empty)
+        listDayCards = findViewById(R.id.list_day_cards)
 
-        iconSpeechStatus = findViewById(R.id.icon_speech_status)
-        textSpeechStatus = findViewById(R.id.text_speech_status)
-        btnSpeechSettings = findViewById(R.id.btn_speech_settings)
+        findViewById<ImageButton>(R.id.btn_open_settings).setOnClickListener {
+            openSettings()
+        }
+        bannerSetupIncomplete.setOnClickListener {
+            openSettings()
+        }
 
-        iconWidgetStatus = findViewById(R.id.icon_widget_status)
-        textWidgetStatus = findViewById(R.id.text_widget_status)
-
-        radioTextSize = findViewById(R.id.radio_text_size)
-
-        textHistoryEmpty = findViewById(R.id.text_history_empty)
-        listCompletedHistory = findViewById(R.id.list_completed_history)
-
-        btnGrantMic.setOnClickListener { requestMicPermission() }
-        btnSpeechSettings.setOnClickListener { openSpeechSettings() }
-
-        bindTextSizeSelector()
         maybeSeedDemoTask(intent)
     }
 
@@ -93,152 +70,103 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        refreshChecklist()
+        refreshSetupBanner()
         refreshCompletedHistory()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_MIC_PERMISSION) {
-            refreshChecklist()
-        }
-    }
-
-    private fun bindTextSizeSelector() {
-        val checkedId = when (prefs.getTextSize()) {
-            TextSizeOption.NORMAL -> R.id.radio_size_normal
-            TextSizeOption.LARGE -> R.id.radio_size_large
-            TextSizeOption.LARGER -> R.id.radio_size_larger
-            TextSizeOption.LARGEST -> R.id.radio_size_largest
-        }
-        radioTextSize.check(checkedId)
-        radioTextSize.setOnCheckedChangeListener { _, selectedId ->
-            val option = when (selectedId) {
-                R.id.radio_size_large -> TextSizeOption.LARGE
-                R.id.radio_size_larger -> TextSizeOption.LARGER
-                R.id.radio_size_largest -> TextSizeOption.LARGEST
-                else -> TextSizeOption.NORMAL
-            }
-            prefs.setTextSize(option)
-            WidgetUpdater.notifyDataChanged(this)
-        }
-    }
-
-    private fun refreshChecklist() {
-        val micGranted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        applyStatus(iconMicStatus, micGranted)
-        textMicStatus.setText(if (micGranted) R.string.check_mic_ok else R.string.check_mic_missing)
-        btnGrantMic.visibility = if (micGranted) View.GONE else View.VISIBLE
-
-        val offlineSpeechAvailable = isOfflineSpeechAvailable()
-        applyStatus(iconSpeechStatus, offlineSpeechAvailable)
-        textSpeechStatus.text = if (offlineSpeechAvailable) {
-            getString(R.string.check_speech_ok) + "\n" + getString(R.string.check_speech_help)
-        } else {
-            getString(R.string.check_speech_missing)
-        }
-
-        val widgetAdded = isWidgetAdded()
-        applyStatus(iconWidgetStatus, widgetAdded)
-        textWidgetStatus.setText(
-            if (widgetAdded) R.string.check_widget_ok else R.string.check_widget_missing
-        )
-        if (widgetAdded) {
+        if (WidgetUpdater.getWidgetIds(this).isNotEmpty()) {
             WidgetUpdater.updateAllFull(this)
         }
     }
 
-    private fun applyStatus(view: ImageView, ok: Boolean) {
-        view.setImageResource(if (ok) R.drawable.ic_check_green else R.drawable.ic_cross_red)
-        view.contentDescription = getString(
-            if (ok) R.string.cd_status_ok else R.string.cd_status_missing
-        )
+    private fun openSettings() {
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
-    private fun requestMicPermission() {
-        val showRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+    private fun refreshSetupBanner() {
+        val micGranted = ContextCompat.checkSelfPermission(
             this,
             Manifest.permission.RECORD_AUDIO
-        )
-        // If user previously denied with "Don't ask again", take them to App Info so they aren't stuck.
-        if (hasAskedMicInSession && !showRationale) {
-            val intent = Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", packageName, null)
-            )
-            startActivity(intent)
-            return
-        }
-        hasAskedMicInSession = true
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.RECORD_AUDIO),
-            REQ_MIC_PERMISSION
-        )
-    }
-
-    private fun isOfflineSpeechAvailable(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ) == PackageManager.PERMISSION_GRANTED
+        val speechReady = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
         } else {
             SpeechRecognizer.isRecognitionAvailable(this)
         }
-    }
+        val widgetAdded = AppWidgetManager.getInstance(this)
+            .getAppWidgetIds(ComponentName(this, VListWidgetProvider::class.java))
+            .isNotEmpty()
 
-    private fun isWidgetAdded(): Boolean {
-        val manager = AppWidgetManager.getInstance(this)
-        val provider = ComponentName(this, WIDGET_PROVIDER_CLASS)
-        return manager.getAppWidgetIds(provider).isNotEmpty()
-    }
-
-    private fun openSpeechSettings() {
-        val candidates = listOf(
-            Intent("android.settings.VOICE_INPUT_SETTINGS"),
-            Intent("com.android.settings.VOICE_INPUT_SETTINGS"),
-            Intent(Settings.ACTION_LOCALE_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS)
-        )
-        for (intent in candidates) {
-            if (intent.resolveActivity(packageManager) != null) {
-                try {
-                    startActivity(intent)
-                    return
-                } catch (_: SecurityException) {
-                    // Try the next less-specific system settings screen.
-                }
-            }
-        }
+        val needsAttention = !micGranted || !speechReady || !widgetAdded
+        val visibility = if (needsAttention) View.VISIBLE else View.GONE
+        viewSettingsBadge.visibility = visibility
+        bannerSetupIncomplete.visibility = visibility
     }
 
     private fun refreshCompletedHistory() {
         TaskRepository.getInstance(this).getRecentCompletedAsync { completed ->
             if (isFinishing || isDestroyed) return@getRecentCompletedAsync
-            renderCompletedHistory(completed)
+            renderHistory(completed)
         }
     }
 
-    private fun renderCompletedHistory(completed: List<TaskEntity>) {
-        listCompletedHistory.removeAllViews()
+    private fun renderHistory(completed: List<TaskEntity>) {
+        val count = completed.size
+        textSummaryCount.text = if (count == 1) {
+            getString(R.string.history_summary_count_one)
+        } else {
+            getString(R.string.history_summary_count_many, count)
+        }
+
+        listDayCards.removeAllViews()
         if (completed.isEmpty()) {
-            textHistoryEmpty.visibility = View.VISIBLE
+            cardHistoryEmpty.visibility = View.VISIBLE
             return
         }
-        textHistoryEmpty.visibility = View.GONE
+        cardHistoryEmpty.visibility = View.GONE
+
+        val showTime = prefs.getShowHistoryTime()
+        val entries = completed.map { task ->
+            HistoryGrouper.HistoryEntry(
+                id = task.id,
+                text = task.text,
+                completedAtMillis = task.doneAt ?: task.createdAt
+            )
+        }
+        val groups = HistoryGrouper.groupByDate(entries)
         val inflater = LayoutInflater.from(this)
-        for (task in completed) {
-            val row = inflater.inflate(R.layout.item_completed_history, listCompletedHistory, false)
-            row.findViewById<TextView>(R.id.history_row_text).text = task.text
-            val doneAt = task.doneAt ?: task.createdAt
-            row.findViewById<TextView>(R.id.history_row_date).text =
-                HISTORY_DATE_FORMATTER.format(Instant.ofEpochMilli(doneAt))
-            listCompletedHistory.addView(row)
+        val dividerColor = ContextCompat.getColor(this, R.color.widget_divider)
+
+        for (group in groups) {
+            val card = inflater.inflate(R.layout.item_history_day_card, listDayCards, false)
+            card.findViewById<TextView>(R.id.day_card_title).text = group.label
+            card.findViewById<TextView>(R.id.day_card_count).text =
+                getString(R.string.history_day_count, group.items.size)
+
+            val rowsContainer = card.findViewById<LinearLayout>(R.id.day_card_rows)
+            group.items.forEachIndexed { index, item ->
+                if (index > 0) {
+                    val divider = View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            resources.displayMetrics.density.toInt().coerceAtLeast(1)
+                        )
+                        setBackgroundColor(dividerColor)
+                    }
+                    rowsContainer.addView(divider)
+                }
+
+                val row = inflater.inflate(R.layout.item_completed_history, rowsContainer, false)
+                row.findViewById<TextView>(R.id.history_row_text).text = item.text
+                val timeView = row.findViewById<TextView>(R.id.history_row_time)
+                if (showTime) {
+                    timeView.visibility = View.VISIBLE
+                    timeView.text = TIME_FORMATTER.format(Instant.ofEpochMilli(item.completedAtMillis))
+                } else {
+                    timeView.visibility = View.GONE
+                }
+                rowsContainer.addView(row)
+            }
+
+            listDayCards.addView(card)
         }
     }
 
@@ -260,11 +188,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val REQ_MIC_PERMISSION = 1001
-        private const val WIDGET_PROVIDER_CLASS = "com.vlist.app.widget.VListWidgetProvider"
         private const val EXTRA_SEED_DEMO_DONE = "seed_demo_done"
-        private val HISTORY_DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
-                .withZone(ZoneId.systemDefault())
+        private val TIME_FORMATTER = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+            .withZone(ZoneId.systemDefault())
     }
 }

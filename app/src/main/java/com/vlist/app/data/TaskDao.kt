@@ -58,6 +58,9 @@ interface TaskDao {
     @Query("DELETE FROM tasks")
     fun deleteAll()
 
+    @Query("DELETE FROM tasks WHERE isDone = 1")
+    fun deleteAllCompleted(): Int
+
     @Query("DELETE FROM tasks WHERE isDone = 1 AND doneAt IS NOT NULL AND doneAt < :thresholdMillis")
     fun deleteDoneBefore(thresholdMillis: Long): Int
 }

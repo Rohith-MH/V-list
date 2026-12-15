@@ -9,6 +9,7 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import com.vlist.app.data.VListPrefs
 import com.vlist.app.domain.TaskSplitter
 
 /**
@@ -97,7 +98,8 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
 
         isActive = true
         mainHandler.removeCallbacksAndMessages(null)
-        mainHandler.postDelayed(hardTimeoutRunnable, HARD_OVERALL_TIMEOUT_MS)
+        val timeoutMs = VListPrefs(appContext).getListeningTimeout().seconds * 1000L
+        mainHandler.postDelayed(hardTimeoutRunnable, timeoutMs)
 
         startListeningInternal()
     }
@@ -369,7 +371,6 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         private const val COMPLETE_SILENCE_MS = 2000L
         private const val POSSIBLY_COMPLETE_SILENCE_MS = 1800L
         private const val MIN_SPEECH_MS = 800L
-        private const val HARD_OVERALL_TIMEOUT_MS = 60_000L
         private const val STOP_GRACE_MS = 1500L
         private const val RESTART_DELAY_MS = 120L
         private const val BUSY_RETRY_DELAY_MS = 300L

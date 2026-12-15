@@ -16,8 +16,20 @@ enum class TextSizeOption(val key: String, val label: String, val sp: Float) {
     }
 }
 
+enum class ListeningTimeoutOption(val seconds: Int, val label: String) {
+    SHORT(30, "30 seconds"),
+    MEDIUM(60, "60 seconds"),
+    LONG(90, "90 seconds");
+
+    companion object {
+        fun fromSeconds(seconds: Int): ListeningTimeoutOption {
+            return entries.firstOrNull { it.seconds == seconds } ?: MEDIUM
+        }
+    }
+}
+
 /**
- * Persists widget text size and temporary edit-mode expiry in SharedPreferences.
+ * Persists widget text size, history/voice preferences, and temporary edit-mode expiry.
  */
 class VListPrefs(context: Context) {
 
@@ -30,6 +42,24 @@ class VListPrefs(context: Context) {
 
     fun setTextSize(option: TextSizeOption) {
         prefs.edit().putString(KEY_TEXT_SIZE, option.key).apply()
+    }
+
+    fun getShowHistoryTime(): Boolean {
+        return prefs.getBoolean(KEY_SHOW_HISTORY_TIME, true)
+    }
+
+    fun setShowHistoryTime(show: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_HISTORY_TIME, show).apply()
+    }
+
+    fun getListeningTimeout(): ListeningTimeoutOption {
+        return ListeningTimeoutOption.fromSeconds(
+            prefs.getInt(KEY_LISTENING_TIMEOUT_SEC, ListeningTimeoutOption.MEDIUM.seconds)
+        )
+    }
+
+    fun setListeningTimeout(option: ListeningTimeoutOption) {
+        prefs.edit().putInt(KEY_LISTENING_TIMEOUT_SEC, option.seconds).apply()
     }
 
     fun getEditModeExpiresAt(): Long {
@@ -51,6 +81,8 @@ class VListPrefs(context: Context) {
     companion object {
         private const val PREFS_NAME = "vlist_prefs"
         private const val KEY_TEXT_SIZE = "text_size"
+        private const val KEY_SHOW_HISTORY_TIME = "show_history_time"
+        private const val KEY_LISTENING_TIMEOUT_SEC = "listening_timeout_sec"
         private const val KEY_EDIT_EXPIRES_AT = "edit_mode_expires_at"
     }
 }

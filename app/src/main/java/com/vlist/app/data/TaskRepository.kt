@@ -125,6 +125,13 @@ class TaskRepository private constructor(private val dao: TaskDao) {
         }
     }
 
+    fun deleteAllCompletedAsync(onDone: () -> Unit = {}) {
+        ioExecutor.execute {
+            dao.deleteAllCompleted()
+            mainHandler.post(onDone)
+        }
+    }
+
     fun deleteOldDoneTasksSync(nowMillis: Long = System.currentTimeMillis()): Int {
         val threshold = CutoffCalculator.sevenDaysAgoMillis(nowMillis)
         return dao.deleteDoneBefore(threshold)

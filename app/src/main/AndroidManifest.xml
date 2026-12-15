@@ -29,6 +29,10 @@
         </activity>
 
         <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".EditTaskActivity"
             android:excludeFromRecents="true"
             android:exported="false"
