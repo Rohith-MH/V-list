@@ -48,10 +48,16 @@ object WidgetUpdater {
         val ids = getWidgetIds(context)
         if (ids.isEmpty()) return
         manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
-        if (scrollToIndex >= 0) {
-            val partial = RemoteViews(context.packageName, R.layout.widget_vlist)
-            partial.setScrollPosition(R.id.widget_list, scrollToIndex)
-            manager.partiallyUpdateAppWidget(ids, partial)
-        }
+        scrollToPosition(context, scrollToIndex)
+    }
+
+    fun scrollToPosition(context: Context, position: Int) {
+        if (position < 0) return
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = getWidgetIds(context)
+        if (ids.isEmpty()) return
+        val partial = RemoteViews(context.packageName, R.layout.widget_vlist)
+        partial.setScrollPosition(R.id.widget_list, position)
+        manager.partiallyUpdateAppWidget(ids, partial)
     }
 }

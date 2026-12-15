@@ -171,7 +171,13 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         repository.addTasksAsync(tasks) { insertedIds, visibleCount ->
             if (isFinishing || isDestroyed) return@addTasksAsync
             lastAddedIds = insertedIds
-            WidgetUpdater.notifyTasksAdded(this, (visibleCount - 1).coerceAtLeast(0))
+            val targetIndex = (visibleCount - 1).coerceAtLeast(0)
+            WidgetUpdater.notifyTasksAdded(this, targetIndex)
+            // Re-apply scroll after RemoteViewsService finishes async reload so the bottom item stays visible.
+            mainHandler.postDelayed(
+                { WidgetUpdater.scrollToPosition(this, targetIndex) },
+                SCROLL_SETTLE_DELAY_MS
+            )
             showAddedState(tasks)
         }
     }
@@ -249,6 +255,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
     companion object {
         private const val REQ_MIC_PERMISSION = 3001
         private const val UNDO_WINDOW_MS = 3200L
+        private const val SCROLL_SETTLE_DELAY_MS = 350L
         private const val CORRECTIONS_ASSET = "corrections.json"
     }
 }
