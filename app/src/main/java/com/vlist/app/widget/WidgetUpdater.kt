@@ -1,0 +1,57 @@
+package com.vlist.app.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.widget.RemoteViews
+import com.vlist.app.R
+
+/**
+ * Centralizes widget updates so data-only changes do not trigger a full layout redraw.
+ */
+object WidgetUpdater {
+
+    fun getWidgetIds(context: Context): IntArray {
+        val manager = AppWidgetManager.getInstance(context)
+        return manager.getAppWidgetIds(ComponentName(context, VListWidgetProvider::class.java))
+    }
+
+    /**
+     * Re-renders full widget views (top bar date/edit color, click intents) and notifies list data.
+     */
+    fun updateAllFull(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = getWidgetIds(context)
+        if (ids.isEmpty()) return
+        for (id in ids) {
+            val views = VListWidgetProvider.buildRemoteViews(context, id)
+            manager.updateAppWidget(id, views)
+        }
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+    }
+
+    /**
+     * Refreshes only the list rows so scroll position is preserved when toggling done/undone.
+     */
+    fun notifyDataChanged(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = getWidgetIds(context)
+        if (ids.isEmpty()) return
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+    }
+
+    /**
+     * Refreshes list data after adding tasks and scrolls to the bottom item without full redraw.
+     */
+    fun notifyTasksAdded(context: Context, scrollToIndex: Int) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = getWidgetIds(context)
+        if (ids.isEmpty()) return
+        manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+        if (scrollToIndex >= 0) {
+            val partial = RemoteViews(context.packageName, R.layout.widget_vlist)
+            partial.setScrollPosition(R.id.widget_list, scrollToIndex)
+            manager.partiallyUpdateAppWidget(ids, partial)
+        }
+    }
+}

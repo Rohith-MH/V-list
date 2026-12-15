@@ -20,6 +20,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.vlist.app.data.TextSizeOption
 import com.vlist.app.data.VListPrefs
+import com.vlist.app.widget.WidgetUpdater
 
 /**
  * Setup checklist and widget text-size settings screen.
@@ -99,6 +100,7 @@ class MainActivity : Activity() {
                 else -> TextSizeOption.NORMAL
             }
             prefs.setTextSize(option)
+            WidgetUpdater.notifyDataChanged(this)
         }
     }
 

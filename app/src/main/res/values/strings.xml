@@ -27,4 +27,24 @@
 
     <string name="cd_status_ok">Ready</string>
     <string name="cd_status_missing">Needs attention</string>
+
+    <!-- Widget -->
+    <string name="widget_description">Voice-first to-do list with 3 AM daily review</string>
+    <string name="widget_empty">Tap the mic to add a task</string>
+    <string name="widget_editing">Editing</string>
+    <string name="cd_mic">Add task by voice</string>
+    <string name="cd_edit">Toggle edit mode</string>
+    <string name="cd_clear_all">Clear all tasks</string>
+    <string name="cd_checkbox">Toggle task done</string>
+    <string name="cd_delete_task">Delete task</string>
+
+    <!-- Dialogs -->
+    <string name="edit_task_title">Edit task</string>
+    <string name="edit_task_hint">Task text</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="clear_all_question">Delete all %1$d tasks?</string>
+    <string name="btn_yes">Yes</string>
+    <string name="btn_no">No</string>
+    <string name="mic_placeholder">Voice input will be enabled in the next stage.</string>
 </resources>
