@@ -26,7 +26,9 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     private var recognizer: SpeechRecognizer? = null
     private var listener: SpeechEngine.Listener? = null
     private var usingSegmentedSession = false
+    private var triedAltEnglish = false
     private var triedLegacyFallback = false
+    private var startupRetries = 0
     private var currentLocale = OfflineSpeechChecker.PRIMARY_LOCALE
 
     private val collectedSegments = mutableListOf<String>()
@@ -80,7 +82,9 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         collectedSegments.clear()
         latestPartial = ""
         stopRequested = false
+        triedAltEnglish = false
         triedLegacyFallback = false
+        startupRetries = 0
         currentLocale = OfflineSpeechChecker.PRIMARY_LOCALE
 
         if (!isAvailable(appContext)) {
@@ -94,32 +98,13 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         val timeoutMs = VListPrefs(appContext).getListeningTimeout().seconds * 1000L
         mainHandler.postDelayed(hardTimeoutRunnable, timeoutMs)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        // Start directly with one recognizer to avoid IPC teardown races with a preflight check.
+        val canUseOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
-        ) {
-            OfflineSpeechChecker.check(appContext) { result ->
-                if (!isActive || stopRequested) return@check
-                when (result.status) {
-                    OfflineSpeechChecker.Status.READY_EN_IN,
-                    OfflineSpeechChecker.Status.READY_OTHER_ENGLISH -> {
-                        currentLocale = result.activeLocale ?: OfflineSpeechChecker.PRIMARY_LOCALE
-                        beginSession(onDevice = true)
-                    }
-                    else -> {
-                        // On-device pack isn't installed yet; try standard offline-preferred recognizer if available.
-                        if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
-                            triedLegacyFallback = true
-                            beginSession(onDevice = false)
-                        } else {
-                            completeWithError(SpeechEngine.SpeechError.OFFLINE_UNAVAILABLE)
-                        }
-                    }
-                }
-            }
-        } else {
+        if (!canUseOnDevice) {
             triedLegacyFallback = true
-            beginSession(onDevice = false)
         }
+        beginSession(onDevice = canUseOnDevice)
     }
 
     private fun beginSession(onDevice: Boolean) {
@@ -306,7 +291,9 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
             }
         }
 
-        override fun onBeginningOfSpeech() = Unit
+        override fun onBeginningOfSpeech() {
+            startupRetries = 0
+        }
 
         override fun onRmsChanged(rmsdB: Float) = Unit
 
@@ -365,11 +352,24 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
                     }
                 }
 
-                SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> {
+                SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+                SpeechRecognizer.ERROR_CLIENT,
+                SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+                SpeechRecognizer.ERROR_AUDIO -> {
                     if (stopRequested) {
                         completeOrNoSpeech()
+                    } else if (startupRetries < MAX_STARTUP_RETRIES) {
+                        // System speech service often needs a brief moment after cold start or teardown.
+                        startupRetries++
+                        destroyRecognizerOnly()
+                        mainHandler.postDelayed(
+                            { beginSession(usingSegmentedSession) },
+                            BUSY_RETRY_DELAY_MS
+                        )
+                    } else if (collectedSegments.isNotEmpty()) {
+                        completeWithSegments()
                     } else {
-                        scheduleRestart(BUSY_RETRY_DELAY_MS)
+                        completeWithError(SpeechEngine.SpeechError.RECOGNIZER_ERROR)
                     }
                 }
 
@@ -378,12 +378,7 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
                 SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT -> {
-                    if (!triedLegacyFallback && SpeechRecognizer.isRecognitionAvailable(appContext)) {
-                        triedLegacyFallback = true
-                        beginSession(onDevice = false)
-                    } else {
-                        completeWithError(SpeechEngine.SpeechError.OFFLINE_UNAVAILABLE)
-                    }
+                    handleLanguageOrOfflineError()
                 }
 
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
@@ -403,6 +398,45 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
     }
 
+    private fun handleLanguageOrOfflineError() {
+        destroyRecognizerOnly()
+        if (!triedAltEnglish &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
+        ) {
+            triedAltEnglish = true
+            mainHandler.postDelayed({
+                if (!isActive || stopRequested) return@postDelayed
+                OfflineSpeechChecker.check(appContext) { result ->
+                    if (!isActive || stopRequested) return@check
+                    if (result.status == OfflineSpeechChecker.Status.READY_OTHER_ENGLISH &&
+                        result.activeLocale != null
+                    ) {
+                        currentLocale = result.activeLocale
+                        mainHandler.postDelayed(
+                            { beginSession(onDevice = true) },
+                            TEARDOWN_GAP_MS
+                        )
+                    } else {
+                        tryLegacyOrFailOffline()
+                    }
+                }
+            }, TEARDOWN_GAP_MS)
+            return
+        }
+        tryLegacyOrFailOffline()
+    }
+
+    private fun tryLegacyOrFailOffline() {
+        if (!triedLegacyFallback && SpeechRecognizer.isRecognitionAvailable(appContext)) {
+            triedLegacyFallback = true
+            currentLocale = OfflineSpeechChecker.PRIMARY_LOCALE
+            mainHandler.postDelayed({ beginSession(onDevice = false) }, TEARDOWN_GAP_MS)
+        } else {
+            completeWithError(SpeechEngine.SpeechError.OFFLINE_UNAVAILABLE)
+        }
+    }
+
     private fun extractTopText(bundle: Bundle?): String? {
         val matches = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
         return matches?.firstOrNull()?.trim()
@@ -416,6 +450,8 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         private const val STOP_GRACE_MS = 1500L
         private const val RESTART_DELAY_MS = 120L
         private const val BUSY_RETRY_DELAY_MS = 300L
+        private const val TEARDOWN_GAP_MS = 150L
+        private const val MAX_STARTUP_RETRIES = 3
         private const val DONE_PARTIAL_DEBOUNCE_MS = 450L
     }
 }
