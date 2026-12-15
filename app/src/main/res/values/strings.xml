@@ -74,12 +74,16 @@
     <string name="widget_empty">Tap the mic to add a task</string>
     <string name="widget_editing">Editing</string>
     <string name="cd_mic">Add task by voice</string>
+    <string name="cd_type">Type a task</string>
     <string name="cd_edit">Toggle edit mode</string>
     <string name="cd_clear_all">Clear all tasks</string>
     <string name="cd_checkbox">Toggle task done</string>
     <string name="cd_delete_task">Delete task</string>
 
     <!-- Dialogs -->
+    <string name="add_task_title">Add task</string>
+    <string name="add_task_hint">Type a short task</string>
+    <string name="btn_add">Add</string>
     <string name="edit_task_title">Edit task</string>
     <string name="edit_task_hint">Task text</string>
     <string name="btn_save">Save</string>

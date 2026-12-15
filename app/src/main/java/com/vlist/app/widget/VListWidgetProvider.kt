@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
+import com.vlist.app.AddTaskActivity
 import com.vlist.app.ClearAllActivity
 import com.vlist.app.EditTaskActivity
 import com.vlist.app.MicActivity
@@ -133,6 +134,7 @@ class VListWidgetProvider : AppWidgetProvider() {
         private const val REQ_EDIT_TOGGLE = 1002
         private const val REQ_CLEAR_ALL = 1003
         private const val REQ_ROW_TEMPLATE = 1004
+        private const val REQ_TYPE = 1005
 
         private val HEADER_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
 
@@ -200,6 +202,15 @@ class VListWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(
                 R.id.btn_widget_mic,
                 activityPendingIntent(context, REQ_MIC, micIntent)
+            )
+
+            // Type button -> translucent AddTaskActivity for quiet environments
+            val typeIntent = Intent(context, AddTaskActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            views.setOnClickPendingIntent(
+                R.id.btn_widget_type,
+                activityPendingIntent(context, REQ_TYPE, typeIntent)
             )
 
             // Pencil button -> toggle edit mode

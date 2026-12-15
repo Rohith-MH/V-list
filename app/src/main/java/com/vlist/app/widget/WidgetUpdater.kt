@@ -3,6 +3,8 @@ package com.vlist.app.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.widget.RemoteViews
 import com.vlist.app.R
 
@@ -10,6 +12,9 @@ import com.vlist.app.R
  * Centralizes widget updates so data-only changes do not trigger a full layout redraw.
  */
 object WidgetUpdater {
+
+    private const val SCROLL_SETTLE_DELAY_MS = 350L
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     fun getWidgetIds(context: Context): IntArray {
         val manager = AppWidgetManager.getInstance(context)
@@ -41,14 +46,19 @@ object WidgetUpdater {
     }
 
     /**
-     * Refreshes list data after adding tasks and scrolls to the bottom item without full redraw.
+     * Refreshes list data after adding tasks and scrolls to the bottom pending task without full redraw.
      */
     fun notifyTasksAdded(context: Context, scrollToIndex: Int) {
-        val manager = AppWidgetManager.getInstance(context)
-        val ids = getWidgetIds(context)
+        val appContext = context.applicationContext
+        val manager = AppWidgetManager.getInstance(appContext)
+        val ids = getWidgetIds(appContext)
         if (ids.isEmpty()) return
         manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
-        scrollToPosition(context, scrollToIndex)
+        scrollToPosition(appContext, scrollToIndex)
+        mainHandler.postDelayed(
+            { scrollToPosition(appContext, scrollToIndex) },
+            SCROLL_SETTLE_DELAY_MS
+        )
     }
 
     fun scrollToPosition(context: Context, position: Int) {
