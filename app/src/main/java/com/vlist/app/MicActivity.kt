@@ -19,6 +19,7 @@ import com.vlist.app.data.TaskRepository
 import com.vlist.app.domain.CorrectionList
 import com.vlist.app.domain.TaskTextProcessor
 import com.vlist.app.speech.AndroidSpeechEngine
+import com.vlist.app.speech.OfflineSpeechChecker
 import com.vlist.app.speech.SpeechEngine
 import com.vlist.app.widget.WidgetUpdater
 
@@ -38,6 +39,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
     private lateinit var textSubhint: TextView
     private lateinit var btnStop: Button
     private lateinit var btnUndo: Button
+    private lateinit var btnDownloadPack: Button
     private lateinit var rowErrorActions: LinearLayout
     private lateinit var btnClose: Button
     private lateinit var btnRetry: Button
@@ -62,6 +64,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         textSubhint = findViewById(R.id.text_mic_subhint)
         btnStop = findViewById(R.id.btn_mic_stop)
         btnUndo = findViewById(R.id.btn_mic_undo)
+        btnDownloadPack = findViewById(R.id.btn_mic_download)
         rowErrorActions = findViewById(R.id.row_mic_error_actions)
         btnClose = findViewById(R.id.btn_mic_close)
         btnRetry = findViewById(R.id.btn_mic_retry)
@@ -72,6 +75,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         }
 
         btnUndo.setOnClickListener { undoAddedTasks() }
+        btnDownloadPack.setOnClickListener { downloadOfflinePack() }
         btnClose.setOnClickListener { finish() }
         btnRetry.setOnClickListener { handleRetry() }
 
@@ -145,6 +149,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         btnStop.isEnabled = true
         btnStop.visibility = View.VISIBLE
         btnUndo.visibility = View.GONE
+        btnDownloadPack.visibility = View.GONE
         rowErrorActions.visibility = View.GONE
 
         speechEngine.start(this)
@@ -193,6 +198,7 @@ class MicActivity : Activity(), SpeechEngine.Listener {
 
         btnStop.visibility = View.GONE
         textSubhint.visibility = View.GONE
+        btnDownloadPack.visibility = View.GONE
         rowErrorActions.visibility = View.GONE
         btnUndo.isEnabled = true
         btnUndo.visibility = View.VISIBLE
@@ -217,7 +223,36 @@ class MicActivity : Activity(), SpeechEngine.Listener {
         btnStop.visibility = View.GONE
         textSubhint.visibility = View.GONE
         btnUndo.visibility = View.GONE
+        btnDownloadPack.visibility = if (
+            error == SpeechEngine.SpeechError.OFFLINE_UNAVAILABLE &&
+            OfflineSpeechChecker.canTriggerModelDownload(this)
+        ) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+        btnDownloadPack.isEnabled = true
         rowErrorActions.visibility = View.VISIBLE
+    }
+
+    private fun downloadOfflinePack() {
+        btnDownloadPack.isEnabled = false
+        OfflineSpeechChecker.triggerDownload(
+            context = this,
+            onStatusMessage = { msg ->
+                if (!isFinishing && !isDestroyed) {
+                    textBody.text = msg
+                }
+            },
+            onCompleted = { installed ->
+                if (!isFinishing && !isDestroyed) {
+                    btnDownloadPack.isEnabled = true
+                    if (installed) {
+                        startListening()
+                    }
+                }
+            }
+        )
     }
 
     private fun handleRetry() {

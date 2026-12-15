@@ -7,9 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import android.speech.SpeechRecognizer
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.ImageButton
@@ -20,6 +18,7 @@ import com.vlist.app.data.TaskEntity
 import com.vlist.app.data.TaskRepository
 import com.vlist.app.data.VListPrefs
 import com.vlist.app.domain.HistoryGrouper
+import com.vlist.app.speech.OfflineSpeechChecker
 import com.vlist.app.widget.VListWidgetProvider
 import com.vlist.app.widget.WidgetUpdater
 import java.time.Instant
@@ -86,19 +85,17 @@ class MainActivity : Activity() {
             this,
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
-        val speechReady = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-        } else {
-            SpeechRecognizer.isRecognitionAvailable(this)
-        }
         val widgetAdded = AppWidgetManager.getInstance(this)
             .getAppWidgetIds(ComponentName(this, VListWidgetProvider::class.java))
             .isNotEmpty()
 
-        val needsAttention = !micGranted || !speechReady || !widgetAdded
-        val visibility = if (needsAttention) View.VISIBLE else View.GONE
-        viewSettingsBadge.visibility = visibility
-        bannerSetupIncomplete.visibility = visibility
+        OfflineSpeechChecker.check(this) { speechResult ->
+            if (isFinishing || isDestroyed) return@check
+            val needsAttention = !micGranted || !speechResult.isReady || !widgetAdded
+            val visibility = if (needsAttention) View.VISIBLE else View.GONE
+            viewSettingsBadge.visibility = visibility
+            bannerSetupIncomplete.visibility = visibility
+        }
     }
 
     private fun refreshCompletedHistory() {

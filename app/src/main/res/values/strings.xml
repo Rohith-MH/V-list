@@ -25,10 +25,14 @@
     <string name="btn_grant_mic">Allow microphone</string>
 
     <string name="check_speech_title">Offline English speech</string>
-    <string name="check_speech_ok">On-device recognition is available.</string>
-    <string name="check_speech_missing">Not detected on device. Open System Settings &gt; System &gt; Languages &amp; input &gt; On-device speech recognition (or Google app &gt; Settings &gt; Voice &gt; Offline speech recognition) and download English (India).</string>
-    <string name="check_speech_help">Offline pack path: Settings &gt; System &gt; Languages &amp; input &amp; On-device speech recognition &gt; English (India).</string>
-    <string name="btn_speech_settings">Open speech settings</string>
+    <string name="check_speech_ok">English (India) offline pack is installed.</string>
+    <string name="check_speech_other_en">Offline English (%1$s) is installed. You can also download English (India).</string>
+    <string name="check_speech_downloading">Offline English speech pack is currently downloading.</string>
+    <string name="check_speech_legacy">Speech recognition is available (offline mode requested).</string>
+    <string name="check_speech_missing">Offline English pack is not downloaded on this device. Tap below to install English (India) or open Settings &gt; System &gt; Languages &amp; input &gt; On-device speech recognition.</string>
+    <string name="check_speech_unavailable">Speech recognition is not available on this device.</string>
+    <string name="btn_download_speech">Download English (India) pack</string>
+    <string name="btn_speech_settings">Open language settings</string>
 
     <string name="check_widget_title">Widget on home screen</string>
     <string name="check_widget_ok">Added to your home screen.</string>

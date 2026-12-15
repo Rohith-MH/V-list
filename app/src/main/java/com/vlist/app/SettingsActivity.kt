@@ -8,10 +8,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.speech.SpeechRecognizer
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
@@ -26,6 +24,7 @@ import com.vlist.app.data.ListeningTimeoutOption
 import com.vlist.app.data.TaskRepository
 import com.vlist.app.data.TextSizeOption
 import com.vlist.app.data.VListPrefs
+import com.vlist.app.speech.OfflineSpeechChecker
 import com.vlist.app.widget.VListWidgetProvider
 import com.vlist.app.widget.WidgetUpdater
 
@@ -43,6 +42,7 @@ class SettingsActivity : Activity() {
 
     private lateinit var iconSpeechStatus: ImageView
     private lateinit var textSpeechStatus: TextView
+    private lateinit var btnDownloadSpeech: Button
     private lateinit var btnSpeechSettings: Button
 
     private lateinit var iconWidgetStatus: ImageView
@@ -69,6 +69,7 @@ class SettingsActivity : Activity() {
 
         iconSpeechStatus = findViewById(R.id.icon_speech_status)
         textSpeechStatus = findViewById(R.id.text_speech_status)
+        btnDownloadSpeech = findViewById(R.id.btn_download_speech)
         btnSpeechSettings = findViewById(R.id.btn_speech_settings)
 
         iconWidgetStatus = findViewById(R.id.icon_widget_status)
@@ -81,6 +82,7 @@ class SettingsActivity : Activity() {
         textVoiceTipsBody = findViewById(R.id.text_voice_tips_body)
 
         btnGrantMic.setOnClickListener { requestMicPermission() }
+        btnDownloadSpeech.setOnClickListener { downloadSpeechPack() }
         btnSpeechSettings.setOnClickListener { openSpeechSettings() }
         btnPinWidget.setOnClickListener { requestPinWidget() }
 
@@ -174,12 +176,24 @@ class SettingsActivity : Activity() {
         textMicStatus.setText(if (micGranted) R.string.check_mic_ok else R.string.check_mic_missing)
         btnGrantMic.visibility = if (micGranted) View.GONE else View.VISIBLE
 
-        val offlineSpeechAvailable = isOfflineSpeechAvailable()
-        applyStatus(iconSpeechStatus, offlineSpeechAvailable)
-        textSpeechStatus.text = if (offlineSpeechAvailable) {
-            getString(R.string.check_speech_ok) + "\n" + getString(R.string.check_speech_help)
-        } else {
-            getString(R.string.check_speech_missing)
+        OfflineSpeechChecker.check(this) { result ->
+            if (isFinishing || isDestroyed) return@check
+            applyStatus(iconSpeechStatus, result.isReady)
+            textSpeechStatus.text = when (result.status) {
+                OfflineSpeechChecker.Status.READY_EN_IN -> getString(R.string.check_speech_ok)
+                OfflineSpeechChecker.Status.READY_OTHER_ENGLISH -> getString(
+                    R.string.check_speech_other_en,
+                    result.activeLocale ?: "en"
+                )
+                OfflineSpeechChecker.Status.DOWNLOADING -> getString(R.string.check_speech_downloading)
+                OfflineSpeechChecker.Status.LEGACY_AVAILABLE -> getString(R.string.check_speech_legacy)
+                OfflineSpeechChecker.Status.NEEDS_DOWNLOAD -> getString(R.string.check_speech_missing)
+                OfflineSpeechChecker.Status.UNAVAILABLE -> getString(R.string.check_speech_unavailable)
+            }
+            val showDownload = OfflineSpeechChecker.canTriggerModelDownload(this) &&
+                result.status != OfflineSpeechChecker.Status.READY_EN_IN
+            btnDownloadSpeech.visibility = if (showDownload) View.VISIBLE else View.GONE
+            btnDownloadSpeech.isEnabled = true
         }
 
         val manager = AppWidgetManager.getInstance(this)
@@ -222,19 +236,28 @@ class SettingsActivity : Activity() {
         )
     }
 
-    private fun isOfflineSpeechAvailable(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-        } else {
-            SpeechRecognizer.isRecognitionAvailable(this)
-        }
+    private fun downloadSpeechPack() {
+        btnDownloadSpeech.isEnabled = false
+        OfflineSpeechChecker.triggerDownload(
+            context = this,
+            onStatusMessage = { msg ->
+                if (!isFinishing && !isDestroyed) {
+                    textSpeechStatus.text = msg
+                }
+            },
+            onCompleted = { installed ->
+                if (!isFinishing && !isDestroyed) {
+                    btnDownloadSpeech.isEnabled = true
+                    if (installed) refreshChecklist()
+                }
+            }
+        )
     }
 
     private fun openSpeechSettings() {
         val candidates = listOf(
-            Intent("android.settings.VOICE_INPUT_SETTINGS"),
-            Intent("com.android.settings.VOICE_INPUT_SETTINGS"),
             Intent(Settings.ACTION_LOCALE_SETTINGS),
+            Intent(Settings.ACTION_INPUT_METHOD_SETTINGS),
             Intent(Settings.ACTION_SETTINGS)
         )
         for (intent in candidates) {

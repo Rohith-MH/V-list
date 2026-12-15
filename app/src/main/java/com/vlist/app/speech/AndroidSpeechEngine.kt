@@ -14,8 +14,9 @@ import com.vlist.app.domain.TaskSplitter
 
 /**
  * Default offline-first SpeechEngine backed by Android's SpeechRecognizer.
- * Keeps listening across long pauses (restarting sessions as needed) until the user
- * speaks the whole word "done", taps Stop, or hits the hard safety timeout.
+ * Prefers on-device segmented recognition on API 33+ (using en-IN or an installed English
+ * fallback), and falls back to standard SpeechRecognizer with EXTRA_PREFER_OFFLINE when needed.
+ * Keeps listening across long pauses until the user speaks "done", taps Stop, or hits timeout.
  */
 class AndroidSpeechEngine(context: Context) : SpeechEngine {
 
@@ -25,6 +26,8 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     private var recognizer: SpeechRecognizer? = null
     private var listener: SpeechEngine.Listener? = null
     private var usingSegmentedSession = false
+    private var triedLegacyFallback = false
+    private var currentLocale = OfflineSpeechChecker.PRIMARY_LOCALE
 
     private val collectedSegments = mutableListOf<String>()
     private var latestPartial: String = ""
@@ -77,6 +80,8 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
         collectedSegments.clear()
         latestPartial = ""
         stopRequested = false
+        triedLegacyFallback = false
+        currentLocale = OfflineSpeechChecker.PRIMARY_LOCALE
 
         if (!isAvailable(appContext)) {
             isActive = false
@@ -84,23 +89,56 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
             return
         }
 
-        val useOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
-        usingSegmentedSession = useOnDevice
-
-        val created = if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
-        } else {
-            SpeechRecognizer.createSpeechRecognizer(appContext)
-        }
-        created.setRecognitionListener(recognitionListener)
-        recognizer = created
-
         isActive = true
         mainHandler.removeCallbacksAndMessages(null)
         val timeoutMs = VListPrefs(appContext).getListeningTimeout().seconds * 1000L
         mainHandler.postDelayed(hardTimeoutRunnable, timeoutMs)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(appContext)
+        ) {
+            OfflineSpeechChecker.check(appContext) { result ->
+                if (!isActive || stopRequested) return@check
+                when (result.status) {
+                    OfflineSpeechChecker.Status.READY_EN_IN,
+                    OfflineSpeechChecker.Status.READY_OTHER_ENGLISH -> {
+                        currentLocale = result.activeLocale ?: OfflineSpeechChecker.PRIMARY_LOCALE
+                        beginSession(onDevice = true)
+                    }
+                    else -> {
+                        // On-device pack isn't installed yet; try standard offline-preferred recognizer if available.
+                        if (SpeechRecognizer.isRecognitionAvailable(appContext)) {
+                            triedLegacyFallback = true
+                            beginSession(onDevice = false)
+                        } else {
+                            completeWithError(SpeechEngine.SpeechError.OFFLINE_UNAVAILABLE)
+                        }
+                    }
+                }
+            }
+        } else {
+            triedLegacyFallback = true
+            beginSession(onDevice = false)
+        }
+    }
+
+    private fun beginSession(onDevice: Boolean) {
+        if (!isActive || stopRequested) return
+        destroyRecognizerOnly()
+        usingSegmentedSession = onDevice
+
+        val created = try {
+            if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(appContext)
+            }
+        } catch (_: RuntimeException) {
+            completeWithError(SpeechEngine.SpeechError.RECOGNIZER_ERROR)
+            return
+        }
+        created.setRecognitionListener(recognitionListener)
+        recognizer = created
         startListeningInternal()
     }
 
@@ -159,8 +197,8 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, LANGUAGE_TAG)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, LANGUAGE_TAG)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentLocale)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, currentLocale)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             // Treat long pauses as natural breaks between tasks without closing the session.
@@ -340,7 +378,12 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
                 SpeechRecognizer.ERROR_CANNOT_CHECK_SUPPORT -> {
-                    completeWithError(SpeechEngine.SpeechError.OFFLINE_UNAVAILABLE)
+                    if (!triedLegacyFallback && SpeechRecognizer.isRecognitionAvailable(appContext)) {
+                        triedLegacyFallback = true
+                        beginSession(onDevice = false)
+                    } else {
+                        completeWithError(SpeechEngine.SpeechError.OFFLINE_UNAVAILABLE)
+                    }
                 }
 
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
@@ -366,7 +409,6 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
     }
 
     companion object {
-        private const val LANGUAGE_TAG = "en-IN"
         // Shorter silence threshold marks pauses as task boundaries cleanly before restarting.
         private const val COMPLETE_SILENCE_MS = 2000L
         private const val POSSIBLY_COMPLETE_SILENCE_MS = 1800L

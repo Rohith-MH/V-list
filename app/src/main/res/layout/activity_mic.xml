@@ -89,6 +89,21 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
+    <Button
+        android:id="@+id/btn_mic_download"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_btn_pill_dark"
+        android:fontFamily="monospace"
+        android:minHeight="48dp"
+        android:text="@string/btn_download_speech"
+        android:textAllCaps="true"
+        android:textColor="@color/bg_white"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/row_mic_error_actions"
         android:layout_width="match_parent"
