@@ -46,5 +46,18 @@
     <string name="clear_all_question">Delete all %1$d tasks?</string>
     <string name="btn_yes">Yes</string>
     <string name="btn_no">No</string>
-    <string name="mic_placeholder">Voice input will be enabled in the next stage.</string>
+
+    <!-- Mic dialog -->
+    <string name="mic_listening_title">Listening…</string>
+    <string name="mic_hint">Say a short task</string>
+    <string name="mic_stop">Stop</string>
+    <string name="mic_added_title">Added</string>
+    <string name="mic_undo">Undo</string>
+    <string name="mic_retry">Retry</string>
+    <string name="mic_close">Close</string>
+    <string name="mic_error_title">Could not add task</string>
+    <string name="mic_error_no_speech">Nothing was heard. Tap Retry and speak clearly.</string>
+    <string name="mic_error_offline">Offline English speech isn\u0027t available on this device. Open V list setup to download the offline English pack.</string>
+    <string name="mic_error_permission">Microphone permission is needed to add tasks by voice.</string>
+    <string name="mic_error_recognizer">Speech recognition failed. Tap Retry to try again.</string>
 </resources>

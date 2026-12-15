@@ -32,9 +32,12 @@ class TaskRepository private constructor(private val dao: TaskDao) {
         }
     }
 
-    fun addTasksAsync(texts: List<String>, onDone: (List<Long>) -> Unit = {}) {
+    fun addTasksAsync(
+        texts: List<String>,
+        onDone: (insertedIds: List<Long>, visibleCount: Int) -> Unit
+    ) {
         if (texts.isEmpty()) {
-            mainHandler.post { onDone(emptyList()) }
+            mainHandler.post { onDone(emptyList(), 0) }
             return
         }
         ioExecutor.execute {
@@ -44,7 +47,9 @@ class TaskRepository private constructor(private val dao: TaskDao) {
                 TaskEntity(text = text, createdAt = baseTime + index)
             }
             val ids = dao.insertAll(entities)
-            mainHandler.post { onDone(ids) }
+            val cutoff = CutoffCalculator.mostRecent3AmMillis(baseTime)
+            val visibleCount = dao.getVisibleTaskCount(cutoff)
+            mainHandler.post { onDone(ids, visibleCount) }
         }
     }
 
