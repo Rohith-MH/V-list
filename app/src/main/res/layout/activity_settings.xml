@@ -10,20 +10,20 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/bg_white"
+        android:background="@color/bg_page"
         android:gravity="center_vertical"
         android:minHeight="60dp"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingTop="6dp"
+        android:paddingStart="10dp"
+        android:paddingTop="8dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="8dp">
 
         <ImageButton
             android:id="@+id/btn_settings_back"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@android:color/transparent"
+            android:background="@drawable/bg_btn_icon_light"
             android:contentDescription="@string/cd_back"
             android:padding="12dp"
             android:scaleType="centerInside"
@@ -32,18 +32,23 @@
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.06"
             android:text="@string/settings_title"
+            android:textAllCaps="true"
             android:textColor="@color/text_primary"
-            android:textSize="21sp"
+            android:textSize="19sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <View
+    <ImageView
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/border_light" />
+        android:layout_height="3dp"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:src="@drawable/divider_dotted" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -62,10 +67,11 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:letterSpacing="0.06"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.1"
                 android:text="@string/section_setup"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <!-- Mic permission -->
@@ -113,11 +119,15 @@
                     android:id="@+id/btn_grant_mic"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_btn_pill_red"
+                    android:fontFamily="monospace"
                     android:minHeight="48dp"
                     android:text="@string/btn_grant_mic"
-                    android:textAllCaps="false"
-                    android:textSize="16sp" />
+                    android:textAllCaps="true"
+                    android:textColor="@color/bg_white"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- Offline English speech -->
@@ -165,11 +175,15 @@
                     android:id="@+id/btn_speech_settings"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_btn_pill_light"
+                    android:fontFamily="monospace"
                     android:minHeight="48dp"
                     android:text="@string/btn_speech_settings"
-                    android:textAllCaps="false"
-                    android:textSize="16sp" />
+                    android:textAllCaps="true"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- Widget added -->
@@ -217,11 +231,15 @@
                     android:id="@+id/btn_pin_widget"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_btn_pill_dark"
+                    android:fontFamily="monospace"
                     android:minHeight="48dp"
                     android:text="@string/btn_pin_widget"
-                    android:textAllCaps="false"
-                    android:textSize="16sp" />
+                    android:textAllCaps="true"
+                    android:textColor="@color/bg_white"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <!-- Section 2: Widget & Display -->
@@ -230,10 +248,11 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:letterSpacing="0.06"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.1"
                 android:text="@string/section_appearance"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -263,6 +282,7 @@
                         android:id="@+id/radio_size_normal"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/nothing_red"
                         android:minHeight="48dp"
                         android:paddingStart="8dp"
                         android:text="@string/text_size_normal"
@@ -273,6 +293,7 @@
                         android:id="@+id/radio_size_large"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/nothing_red"
                         android:minHeight="48dp"
                         android:paddingStart="8dp"
                         android:text="@string/text_size_large"
@@ -283,6 +304,7 @@
                         android:id="@+id/radio_size_larger"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/nothing_red"
                         android:minHeight="48dp"
                         android:paddingStart="8dp"
                         android:text="@string/text_size_larger"
@@ -293,6 +315,7 @@
                         android:id="@+id/radio_size_largest"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/nothing_red"
                         android:minHeight="48dp"
                         android:paddingStart="8dp"
                         android:text="@string/text_size_largest"
@@ -338,7 +361,9 @@
                 <Switch
                     android:id="@+id/switch_show_time"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp" />
+                    android:layout_height="48dp"
+                    android:thumbTint="@color/nothing_red"
+                    android:trackTint="@color/border_light" />
             </LinearLayout>
 
             <!-- Section 3: Voice Input -->
@@ -347,10 +372,11 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:letterSpacing="0.06"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.1"
                 android:text="@string/section_voice"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -388,6 +414,7 @@
                         android:id="@+id/radio_timeout_30"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/nothing_red"
                         android:minHeight="48dp"
                         android:paddingStart="8dp"
                         android:text="@string/timeout_30"
@@ -398,6 +425,7 @@
                         android:id="@+id/radio_timeout_60"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/nothing_red"
                         android:minHeight="48dp"
                         android:paddingStart="8dp"
                         android:text="@string/timeout_60"
@@ -408,6 +436,7 @@
                         android:id="@+id/radio_timeout_90"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/nothing_red"
                         android:minHeight="48dp"
                         android:paddingStart="8dp"
                         android:text="@string/timeout_90"
@@ -448,10 +477,11 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:letterSpacing="0.06"
+                android:fontFamily="monospace"
+                android:letterSpacing="0.1"
                 android:text="@string/section_data"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
 
             <LinearLayout
@@ -466,31 +496,40 @@
                     android:id="@+id/btn_refresh_widget"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:background="@drawable/bg_btn_pill_dark"
+                    android:fontFamily="monospace"
                     android:minHeight="48dp"
                     android:text="@string/btn_refresh_widget"
-                    android:textAllCaps="false"
-                    android:textSize="16sp" />
+                    android:textAllCaps="true"
+                    android:textColor="@color/bg_white"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btn_clear_history"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_btn_pill_light"
+                    android:fontFamily="monospace"
                     android:minHeight="48dp"
                     android:text="@string/btn_clear_history"
-                    android:textAllCaps="false"
-                    android:textColor="@color/status_red"
-                    android:textSize="16sp" />
+                    android:textAllCaps="true"
+                    android:textColor="@color/nothing_red"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/text_about_footer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:gravity="center"
                 android:paddingBottom="16dp"
+                android:textAllCaps="true"
                 android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
+                android:textSize="11sp" />
 
         </LinearLayout>
     </ScrollView>

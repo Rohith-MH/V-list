@@ -15,11 +15,11 @@
 
         <ImageView
             android:id="@+id/icon_mic_dialog"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:background="@drawable/bg_btn_mic"
             android:contentDescription="@string/cd_mic"
-            android:padding="7dp"
+            android:padding="8dp"
             android:src="@drawable/ic_mic" />
 
         <TextView
@@ -28,9 +28,12 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:letterSpacing="0.06"
             android:text="@string/mic_listening_title"
+            android:textAllCaps="true"
             android:textColor="@color/text_primary"
-            android:textSize="20sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -52,30 +55,38 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
+        android:fontFamily="monospace"
         android:text="@string/mic_subhint"
         android:textColor="@color/text_secondary"
-        android:textSize="14sp" />
+        android:textSize="12sp" />
 
     <Button
         android:id="@+id/btn_mic_stop"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
+        android:background="@drawable/bg_btn_pill_red"
+        android:fontFamily="monospace"
         android:minHeight="52dp"
         android:text="@string/mic_stop"
-        android:textAllCaps="false"
-        android:textSize="18sp" />
+        android:textAllCaps="true"
+        android:textColor="@color/bg_white"
+        android:textSize="16sp"
+        android:textStyle="bold" />
 
     <Button
         android:id="@+id/btn_mic_undo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
+        android:background="@drawable/bg_btn_pill_light"
+        android:fontFamily="monospace"
         android:minHeight="52dp"
         android:text="@string/mic_undo"
-        android:textAllCaps="false"
-        android:textColor="@color/status_red"
-        android:textSize="18sp"
+        android:textAllCaps="true"
+        android:textColor="@color/nothing_red"
+        android:textSize="16sp"
+        android:textStyle="bold"
         android:visibility="gone" />
 
     <LinearLayout
@@ -92,10 +103,14 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
+            android:background="@drawable/bg_btn_pill_light"
+            android:fontFamily="monospace"
             android:minHeight="52dp"
             android:text="@string/mic_close"
-            android:textAllCaps="false"
-            android:textSize="17sp" />
+            android:textAllCaps="true"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btn_mic_retry"
@@ -103,10 +118,14 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
+            android:background="@drawable/bg_btn_pill_red"
+            android:fontFamily="monospace"
             android:minHeight="52dp"
             android:text="@string/mic_retry"
-            android:textAllCaps="false"
-            android:textSize="17sp" />
+            android:textAllCaps="true"
+            android:textColor="@color/bg_white"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
 </LinearLayout>

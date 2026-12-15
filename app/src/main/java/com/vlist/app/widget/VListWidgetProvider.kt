@@ -168,6 +168,7 @@ class VListWidgetProvider : AppWidgetProvider() {
                     "setBackgroundResource",
                     R.drawable.bg_btn_edit_active
                 )
+                views.setImageViewResource(R.id.btn_widget_edit, R.drawable.ic_edit_active)
             } else {
                 // Ensure stale expired timestamps are cleaned up whenever rendered.
                 prefs.clearEditMode()
@@ -189,6 +190,7 @@ class VListWidgetProvider : AppWidgetProvider() {
                     "setBackgroundResource",
                     R.drawable.bg_btn_edit
                 )
+                views.setImageViewResource(R.id.btn_widget_edit, R.drawable.ic_edit)
             }
 
             // Mic button -> translucent MicActivity
